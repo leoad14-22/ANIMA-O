@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Para Micaelli Maria ❤️</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Georgia', serif; overflow:hidden; background:#000; }
+    #canvas-container { width:100vw; height:100vh; position:relative; }
+    #message-overlay {
+      position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      color:white; text-align:center; font-size:clamp(1.5rem,4vw,3rem);
+      text-shadow:0 0 20px rgba(255,105,180,0.8),0 0 40px rgba(255,105,180,0.5);
+      max-width:90%; opacity:0; transition:opacity 1s ease-in-out;
+      pointer-events:none; z-index:10; padding:20px;
+    }
+    #message-overlay.visible { opacity:1; }
+    #start-button,#replay-button {
+      position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      padding:20px 40px; font-size:1.5rem; background:linear-gradient(135deg,#ff6b9d,#c44569);
+      color:white; border:none; border-radius:50px; cursor:pointer;
+      box-shadow:0 10px 30px rgba(255,105,180,0.5); font-family:'Georgia', serif;
+      z-index:100; transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    #start-button:hover,#replay-button:hover {
+      transform:translate(-50%,-50%) scale(1.1);
+      box-shadow:0 15px 40px rgba(255,105,180,0.7);
+    }
+    #replay-button { display:none; }
+    #progress-bar {
+      position:absolute; bottom:30px; left:50%; transform:translateX(-50%);
+      width:80%; height:6px; background:rgba(255,255,255,0.2);
+      border-radius:3px; overflow:hidden; z-index:10;
+    }
+    #progress-fill { height:100%; width:0%; background:linear-gradient(90deg,#ff6b9d,#feca57);
+      border-radius:3px; transition:width 0.3s ease; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="message-overlay"></div>
+
+  <button id="start-button">Iniciar Jornada do Amor ❤️</button>
+  <button id="replay-button">Reviver a Jornada 💕</button>
+
+  <div id="progress-bar">
+    <div id="progress-fill"></div>
+  </div>
+
+  <script>
+    const messages = [
+      "Micaelli Maria do Nascimento Dionisio...",
+      "Você ilumina meus dias como o sol ilumina a manhã",
+      "Seu sorriso é a razão da minha felicidade",
+      "Em cada batida do meu coração, ecoa seu nome",
+      "Você é meu sonho que se tornou realidade",
+      "Meu amor por você cresce a cada instante",
+      "Para sempre ao seu lado, meu amor eterno ❤️"
+    ];
+
+    let scene, camera, renderer, tunnel, particles;
+    let animationStarted = false;
+    let currentProgress = 0;
+    let currentMessageIndex = -1;
+
+    const messageOverlay = document.getElementById('message-overlay');
+    const startButton = document.getElementById('start-button');
+    const replayButton = document.getElementById('replay-button');
+    const progressFill = document.getElementById('progress-fill');
+
+    /* 🎨 CORES DOS CORAÇÕES */
+    const heartColors = [
+      new THREE.Color(0x00ff7f), // verde
+      new THREE.Color(0xffffff), // branco
+      new THREE.Color(0x9b59b6)  // roxo
+    ];
+
+    let currentHeartColor = 0;
+    let lastColorChange = 0;
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x000000, 0.015);
+
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 5;
+
+      renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x000000);
+
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      createTunnel();
+      createParticles();
+      createLights();
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function createTunnel() {
+      const geometry = new THREE.CylinderGeometry(5,5,50,32,1,true);
+      const material = new THREE.MeshPhongMaterial({ color:0x000000, side:THREE.BackSide, wireframe:true, transparent:true, opacity:0.3 });
+      tunnel = new THREE.Mesh(geometry, material);
+      tunnel.rotation.x = Math.PI/2;
+      scene.add(tunnel);
+    }
+
+    function createHeartTexture() {
+      const size = 128;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(size/2, size*0.8);
+      ctx.bezierCurveTo(size*1.1, size*0.5, size*0.8, size*0.05, size/2, size*0.3);
+      ctx.bezierCurveTo(size*0.2, size*0.05, -size*0.1, size*0.5, size/2, size*0.8);
+      ctx.closePath();
+      ctx.fill();
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createParticles() {
+      const geometry = new THREE.BufferGeometry();
+      const vertices = [];
+      for(let i=0;i<2000;i++){
+        vertices.push(
+          (Math.random()-0.5)*20,
+          (Math.random()-0.5)*20,
+          Math.random()*-100
+        );
+      }
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices,3));
+
+      const heartTexture = createHeartTexture();
+      const material = new THREE.PointsMaterial({
+        size:0.6,
+        map:heartTexture,
+        transparent:true,
+        depthWrite:false,
+        opacity:0.95,
+        blending:THREE.AdditiveBlending,
+        color:heartColors[0]
+      });
+
+      particles = new THREE.Points(geometry, material);
+      scene.add(particles);
+    }
+
+    function createLights() {
+      scene.add(new THREE.AmbientLight(0xffffff,0.3));
+      const light1 = new THREE.PointLight(0xff69b4,2,50);
+      light1.position.set(0,0,0);
+      scene.add(light1);
+      const light2 = new THREE.PointLight(0xff1744,1.5,50);
+      light2.position.set(5,5,-10);
+      scene.add(light2);
+    }
+
+    function showMessage(index){
+      if(index>=0 && index<messages.length){
+        messageOverlay.textContent = messages[index];
+        messageOverlay.classList.add('visible');
+        setTimeout(()=>{ messageOverlay.classList.remove('visible'); },4500);
+      }
+    }
+
+    function animate(){
+      requestAnimationFrame(animate);
+
+      if(animationStarted){
+        currentProgress += 0.0002;
+        if(currentProgress>=1){
+          currentProgress = 1;
+          animationStarted = false;
+          setTimeout(()=>{ replayButton.style.display='block'; },2000);
+        }
+
+        progressFill.style.width = (currentProgress*100)+'%';
+        camera.position.z = 5-(currentProgress*70);
+        tunnel.rotation.z += 0.002;
+
+        /* 💚🤍💜 TRANSIÇÃO SUAVE DE CORES */
+        const now = performance.now();
+        if(now - lastColorChange > 1500){ // muda a cor alvo a cada 1.5s
+          currentHeartColor = (currentHeartColor+1)%heartColors.length;
+          lastColorChange = now;
+        }
+        // aproxima suavemente da cor alvo
+        particles.material.color.lerp(heartColors[currentHeartColor], 0.05);
+
+        const positions = particles.geometry.attributes.position.array;
+        for(let i=0;i<positions.length;i+=3){
+          positions[i+2] += 0.1;
+          if(positions[i+2]>5) positions[i+2]=-100;
+        }
+        particles.geometry.attributes.position.needsUpdate = true;
+
+        const messageIndex = Math.floor(currentProgress*messages.length);
+        if(messageIndex!==currentMessageIndex && messageIndex<messages.length){
+          currentMessageIndex = messageIndex;
+          showMessage(messageIndex);
+        }
+      }
+
+      renderer.render(scene,camera);
+    }
+
+    function onWindowResize(){
+      camera.aspect = window.innerWidth/window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth,window.innerHeight);
+    }
+
+    startButton.addEventListener('click',()=>{
+      startButton.style.display='none';
+      animationStarted=true;
+      currentProgress=0;
+      currentMessageIndex=-1;
+      camera.position.z=5;
+    });
+
+    replayButton.addEventListener('click',()=>{
+      replayButton.style.display='none';
+      animationStarted=true;
+      currentProgress=0;
+      currentMessageIndex=-1;
+      camera.position.z=5;
+      progressFill.style.width='0%';
+    });
+
+    init();
+    animate();
+  </script>
+</body>
+</html>
